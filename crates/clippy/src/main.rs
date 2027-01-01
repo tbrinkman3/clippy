@@ -1,1 +1,4 @@
+mod lockfile;
+
 fn main() {}
+
