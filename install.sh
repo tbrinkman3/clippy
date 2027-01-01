@@ -79,7 +79,7 @@ echo ""
 echo "Done! clippyd is running in the background."
 echo ""
 echo "Add to Hammerspoon (~/.hammerspoon/init.lua):"
-echo '  hs.hotkey.bind({"cmd", "shift"}, "v", function()'
+echo '  hs.hotkey.bind({"cmd", "shift"}, "c", function()'
 echo '    hs.execute("/usr/local/bin/clippy &")'
 echo '  end)'
 echo ""

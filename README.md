@@ -15,12 +15,12 @@ This downloads the latest release binaries for your architecture, installs them 
 Add to `~/.hammerspoon/init.lua`:
 
 ```lua
-hs.hotkey.bind({"cmd", "shift"}, "v", function()
+hs.hotkey.bind({"cmd", "shift"}, "c", function()
   hs.execute("/usr/local/bin/clippy &")
 end)
 ```
 
-Then reload your Hammerspoon config. `⌘⇧V` will pop up the clipboard search UI.
+Then reload your Hammerspoon config. `⌘⇧C` will pop up the clipboard search UI.
 
 ## Usage
 
