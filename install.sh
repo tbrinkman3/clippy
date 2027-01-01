@@ -43,8 +43,33 @@ sudo chmod +x "$INSTALL_DIR/clippy" "$INSTALL_DIR/clippyd"
 
 echo "Installing launchd plist..."
 mkdir -p "$PLIST_DIR"
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-sed "s|PLACEHOLDER_HOME|$HOME|g" "$SCRIPT_DIR/launchd/$PLIST_NAME" > "$PLIST_DIR/$PLIST_NAME"
+# Plist is embedded inline so this script works when piped via curl | sh
+cat > "$PLIST_DIR/$PLIST_NAME" <<PLIST
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
+  "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>com.user.clippyd</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>${INSTALL_DIR}/clippyd</string>
+  </array>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>KeepAlive</key>
+  <true/>
+  <key>StandardErrorPath</key>
+  <string>/tmp/clippyd.log</string>
+  <key>EnvironmentVariables</key>
+  <dict>
+    <key>HOME</key>
+    <string>${HOME}</string>
+  </dict>
+</dict>
+</plist>
+PLIST
 
 echo "Loading daemon..."
 launchctl unload "$PLIST_DIR/$PLIST_NAME" 2>/dev/null || true

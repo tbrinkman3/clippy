@@ -32,13 +32,22 @@ mod macos {
             self.last_change_count = count;
 
             let text_type = NSString::from_str("public.utf8-plain-text");
-            match pb.stringForType(&text_type) {
-                Some(s) => Some(ClipboardContent::Text(s.to_string())),
-                None => {
-                    // TODO: implement image/file content storage
-                    Some(ClipboardContent::NonText("[unknown]"))
-                }
+            if let Some(s) = pb.stringForType(&text_type) {
+                return Some(ClipboardContent::Text(s.to_string()));
             }
+
+            // TODO: implement image/file content storage
+            let placeholder = pb.types().map_or("[unknown]", |arr| {
+                let type_strs: Vec<String> = arr.iter().map(|t| t.to_string()).collect();
+                if type_strs.iter().any(|t| t.starts_with("public.image") || t.contains("png") || t.contains("tiff") || t.contains("jpeg")) {
+                    "[image]"
+                } else if type_strs.iter().any(|t| t == "public.file-url") {
+                    "[file]"
+                } else {
+                    "[unknown]"
+                }
+            });
+            Some(ClipboardContent::NonText(placeholder))
         }
     }
 }

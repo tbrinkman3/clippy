@@ -31,27 +31,33 @@ pub fn open_db(path: &str) -> Database {
     Database { conn }
 }
 
+/// Escape LIKE metacharacters so queries are treated as literal substrings.
+fn escape_like(s: &str) -> String {
+    s.replace('\\', "\\\\")
+        .replace('%', "\\%")
+        .replace('_', "\\_")
+}
+
 impl Database {
-    pub fn insert_item(&self, content: &str, created_at: i64) {
-        self.conn
-            .execute(
-                "INSERT INTO items (content, created_at) VALUES (?1, ?2)",
-                rusqlite::params![content, created_at],
-            )
-            .expect("insert failed");
+    pub fn insert_item(&self, content: &str, created_at: i64) -> Result<(), rusqlite::Error> {
+        self.conn.execute(
+            "INSERT INTO items (content, created_at) VALUES (?1, ?2)",
+            rusqlite::params![content, created_at],
+        )?;
+        Ok(())
     }
 
     pub fn list_items(&self, filter: Option<&str>, limit: usize) -> Vec<ClipItem> {
         let filter_val = match filter {
-            Some(f) if !f.is_empty() => format!("%{}%", f.to_lowercase()),
+            Some(f) if !f.is_empty() => format!("%{}%", escape_like(&f.to_lowercase())),
             _ => "%".to_string(),
         };
         let mut stmt = self
             .conn
             .prepare(
                 "SELECT id, content, created_at FROM items
-                 WHERE LOWER(content) LIKE ?1
-                 ORDER BY created_at DESC LIMIT ?2",
+                 WHERE LOWER(content) LIKE ?1 ESCAPE '\\'
+                 ORDER BY created_at DESC, id DESC LIMIT ?2",
             )
             .expect("prepare failed");
         stmt.query_map(
@@ -69,15 +75,14 @@ impl Database {
         .collect()
     }
 
-    pub fn trim_history(&self, max: usize) {
-        self.conn
-            .execute(
-                "DELETE FROM items WHERE id NOT IN (
-                    SELECT id FROM items ORDER BY created_at DESC LIMIT ?1
-                )",
-                rusqlite::params![max as i64],
-            )
-            .expect("trim failed");
+    pub fn trim_history(&self, max: usize) -> Result<(), rusqlite::Error> {
+        self.conn.execute(
+            "DELETE FROM items WHERE id NOT IN (
+                SELECT id FROM items ORDER BY created_at DESC, id DESC LIMIT ?1
+            )",
+            rusqlite::params![max as i64],
+        )?;
+        Ok(())
     }
 
     pub fn item_count(&self) -> usize {
@@ -98,8 +103,8 @@ mod tests {
     #[test]
     fn test_insert_and_list() {
         let db = in_memory();
-        db.insert_item("hello world", 1000);
-        db.insert_item("foo bar", 2000);
+        db.insert_item("hello world", 1000).unwrap();
+        db.insert_item("foo bar", 2000).unwrap();
         let items = db.list_items(None, 100);
         assert_eq!(items.len(), 2);
         assert_eq!(items[0].content, "foo bar"); // newest first
@@ -108,8 +113,8 @@ mod tests {
     #[test]
     fn test_list_filter_case_insensitive() {
         let db = in_memory();
-        db.insert_item("Hello World", 1000);
-        db.insert_item("foo bar", 2000);
+        db.insert_item("Hello World", 1000).unwrap();
+        db.insert_item("foo bar", 2000).unwrap();
         let items = db.list_items(Some("hello"), 100);
         assert_eq!(items.len(), 1);
         assert_eq!(items[0].content, "Hello World");
@@ -119,10 +124,42 @@ mod tests {
     fn test_trim_history() {
         let db = in_memory();
         for i in 0..10i64 {
-            db.insert_item(&format!("item {i}"), i);
+            db.insert_item(&format!("item {i}"), i).unwrap();
         }
-        db.trim_history(5);
+        db.trim_history(5).unwrap();
         assert_eq!(db.item_count(), 5);
+    }
+
+    #[test]
+    fn test_list_filter_underscore_is_literal_not_wildcard() {
+        let db = in_memory();
+        db.insert_item("a_b", 1000).unwrap();
+        db.insert_item("axb", 2000).unwrap(); // would match if _ were a wildcard
+        let items = db.list_items(Some("a_b"), 100);
+        assert_eq!(items.len(), 1);
+        assert_eq!(items[0].content, "a_b");
+    }
+
+    #[test]
+    fn test_list_items_same_timestamp_ordered_by_id_desc() {
+        let db = in_memory();
+        db.insert_item("first", 1000).unwrap();
+        db.insert_item("second", 1000).unwrap(); // same timestamp, higher id = newer
+        let items = db.list_items(None, 100);
+        assert_eq!(items[0].content, "second");
+    }
+
+    #[test]
+    fn test_insert_item_returns_result() {
+        let db = in_memory();
+        assert!(db.insert_item("test", 1).is_ok());
+    }
+
+    #[test]
+    fn test_trim_history_returns_result() {
+        let db = in_memory();
+        db.insert_item("a", 1).unwrap();
+        assert!(db.trim_history(10).is_ok());
     }
 
     #[test]
@@ -130,7 +167,7 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("sub/clippy.db");
         let db = open_db(path.to_str().unwrap());
-        db.insert_item("test", 1);
+        db.insert_item("test", 1).unwrap();
         assert_eq!(db.item_count(), 1);
     }
 }

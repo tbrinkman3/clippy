@@ -24,9 +24,9 @@ pub struct ClippyApp {
 }
 
 impl ClippyApp {
-    pub fn new(db: Database) -> Self {
+    pub fn new(db: Database, max_history: usize) -> Self {
         let items = db
-            .list_items(None, 500)
+            .list_items(None, max_history)
             .into_iter()
             .map(|i| i.content)
             .collect();

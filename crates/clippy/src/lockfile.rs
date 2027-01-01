@@ -46,8 +46,21 @@ fn process_alive(pid: u32) -> bool {
     unsafe { libc::kill(pid as libc::pid_t, 0) == 0 }
 }
 
+/// Returns true only if the process with `pid` is named "clippy".
+/// Prevents sending SIGUSR1 to an unrelated process that reused a recycled PID.
+pub(crate) fn is_clippy_process(pid: u32) -> bool {
+    std::process::Command::new("ps")
+        .args(["-p", &pid.to_string(), "-o", "comm="])
+        .output()
+        .map(|o| {
+            let name = String::from_utf8_lossy(&o.stdout);
+            name.trim() == "clippy"
+        })
+        .unwrap_or(false)
+}
+
 pub fn send_focus_signal(pid: u32) -> Result<(), ()> {
-    if !process_alive(pid) {
+    if !process_alive(pid) || !is_clippy_process(pid) {
         return Err(());
     }
     let result = unsafe { libc::kill(pid as libc::pid_t, libc::SIGUSR1) };
@@ -75,6 +88,12 @@ mod tests {
         let _lock = LockFile::acquire_at(path).expect("first acquire");
         let result = LockFile::acquire_at(path);
         assert!(result.is_err());
+    }
+
+    #[test]
+    fn test_is_clippy_process_rejects_test_binary() {
+        // The test runner process is not named "clippy"
+        assert!(!is_clippy_process(std::process::id()));
     }
 
     #[test]

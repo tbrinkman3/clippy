@@ -18,11 +18,10 @@ fn main() {
     let compiled_patterns: Vec<Regex> = config
         .ignore_patterns
         .iter()
-        .map(|p| {
-            Regex::new(p).unwrap_or_else(|e| {
-                eprintln!("clippyd: invalid ignore pattern {p:?}: {e}");
-                std::process::exit(1);
-            })
+        .filter_map(|p| {
+            Regex::new(p)
+                .map_err(|e| eprintln!("clippyd: skipping invalid ignore pattern {p:?}: {e}"))
+                .ok()
         })
         .collect();
 
@@ -32,22 +31,39 @@ fn main() {
 
     let mut clipboard = Clipboard::new();
     let interval = std::time::Duration::from_millis(config.poll_interval_ms);
+    let mut last_nontextplaceholder: Option<&'static str> = None;
 
     loop {
         std::thread::sleep(interval);
 
         match clipboard.poll() {
             Some(ClipboardContent::Text(content)) => {
+                last_nontextplaceholder = None;
                 let ignored = compiled_patterns.iter().any(|r| r.is_match(&content));
                 if !ignored {
-                    db.insert_item(&content, unix_now());
-                    db.trim_history(config.max_history);
+                    if let Err(e) = db.insert_item(&content, unix_now()) {
+                        eprintln!("clippyd: failed to insert item: {e}");
+                        continue;
+                    }
+                    if let Err(e) = db.trim_history(config.max_history) {
+                        eprintln!("clippyd: failed to trim history: {e}");
+                    }
                 }
             }
             Some(ClipboardContent::NonText(placeholder)) => {
                 // TODO: implement image/file content storage
-                db.insert_item(placeholder, unix_now());
-                db.trim_history(config.max_history);
+                // Dedup consecutive identical placeholders (e.g. multiple image copies)
+                if last_nontextplaceholder == Some(placeholder) {
+                    continue;
+                }
+                last_nontextplaceholder = Some(placeholder);
+                if let Err(e) = db.insert_item(placeholder, unix_now()) {
+                    eprintln!("clippyd: failed to insert placeholder: {e}");
+                    continue;
+                }
+                if let Err(e) = db.trim_history(config.max_history) {
+                    eprintln!("clippyd: failed to trim history: {e}");
+                }
             }
             None => {}
         }

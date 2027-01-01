@@ -11,20 +11,21 @@ pub static FOCUS_REQUESTED: AtomicBool = AtomicBool::new(false);
 fn main() {
     let config = load_config();
 
+    // Install SIGUSR1 handler BEFORE acquiring the lock to avoid a race where
+    // a second clippy signals us between lock write and handler registration.
+    unsafe {
+        signal_hook::low_level::register(signal_hook::consts::SIGUSR1, || {
+            FOCUS_REQUESTED.store(true, Ordering::Relaxed);
+        })
+        .expect("failed to register SIGUSR1 handler");
+    }
+
     match LockFile::acquire() {
         Err(lockfile::ExistingPid(pid)) => {
             let _ = send_focus_signal(pid);
             std::process::exit(0);
         }
         Ok(_lock) => {
-            // Install SIGUSR1 handler to bring window to front
-            unsafe {
-                signal_hook::low_level::register(signal_hook::consts::SIGUSR1, || {
-                    FOCUS_REQUESTED.store(true, Ordering::Relaxed);
-                })
-                .expect("failed to register SIGUSR1 handler");
-            }
-
             let home = std::env::var("HOME").unwrap_or_else(|_| ".".to_string());
             let db_path = format!("{home}/.local/share/clippy/history.db");
             let db = open_db(&db_path);
@@ -32,8 +33,6 @@ fn main() {
             // Set macOS activation policy to .accessory so no dock icon appears
             #[cfg(target_os = "macos")]
             set_accessory_policy();
-
-            let _ = config; // config reserved for future per-popup settings
 
             let native_options = eframe::NativeOptions {
                 viewport: egui::ViewportBuilder::default()
@@ -44,10 +43,11 @@ fn main() {
                 ..Default::default()
             };
 
+            let max_history = config.max_history;
             eframe::run_native(
                 "clippy",
                 native_options,
-                Box::new(|_cc| Ok(Box::new(ClippyApp::new(db)))),
+                Box::new(move |_cc| Ok(Box::new(ClippyApp::new(db, max_history)))),
             )
             .unwrap_or_else(|e| {
                 eprintln!("clippy: UI error: {e}");
