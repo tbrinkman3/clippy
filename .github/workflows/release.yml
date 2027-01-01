@@ -1,0 +1,61 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-aarch64:
+    name: Build (aarch64-apple-darwin)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build release
+        run: cargo build --release --workspace
+      - name: Package
+        run: |
+          cd target/release
+          tar -czf ../../clippy-${{ github.ref_name }}-aarch64-apple-darwin.tar.gz clippy clippyd
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clippy-aarch64-apple-darwin
+          path: clippy-${{ github.ref_name }}-aarch64-apple-darwin.tar.gz
+
+  build-x86_64:
+    name: Build (x86_64-apple-darwin)
+    runs-on: macos-13
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Build release
+        run: cargo build --release --workspace
+      - name: Package
+        run: |
+          cd target/release
+          tar -czf ../../clippy-${{ github.ref_name }}-x86_64-apple-darwin.tar.gz clippy clippyd
+      - uses: actions/upload-artifact@v4
+        with:
+          name: clippy-x86_64-apple-darwin
+          path: clippy-${{ github.ref_name }}-x86_64-apple-darwin.tar.gz
+
+  release:
+    name: Create Release
+    needs: [build-aarch64, build-x86_64]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: clippy-aarch64-apple-darwin
+      - uses: actions/download-artifact@v4
+        with:
+          name: clippy-x86_64-apple-darwin
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            clippy-${{ github.ref_name }}-aarch64-apple-darwin.tar.gz
+            clippy-${{ github.ref_name }}-x86_64-apple-darwin.tar.gz
