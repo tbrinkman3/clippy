@@ -5,7 +5,7 @@ A fast, keyboard-driven macOS clipboard manager written in Rust. Triggered via C
 ## Install
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/tylerbrinkman/clippy/main/install.sh | sh
+curl -fsSL https://raw.githubusercontent.com/tbrinkman3/clippy/main/install.sh | sh
 ```
 
 This downloads the latest release binaries for your architecture, installs them to `/usr/local/bin`, and starts the background daemon via launchd.
@@ -72,7 +72,7 @@ launchctl unload ~/Library/LaunchAgents/com.user.clippyd.plist
 ## Build from source
 
 ```sh
-git clone https://github.com/tylerbrinkman/clippy
+git clone https://github.com/tbrinkman3/clippy
 cd clippy
 cargo build --release
 sudo cp target/release/{clippy,clippyd} /usr/local/bin/
