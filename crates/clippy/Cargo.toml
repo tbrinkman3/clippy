@@ -1,0 +1,21 @@
+[package]
+name = "clippy"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "clippy"
+path = "src/main.rs"
+
+[dependencies]
+clippy-core = { workspace = true }
+arboard = { workspace = true }
+egui = { workspace = true }
+eframe = { workspace = true }
+libc = { workspace = true }
+signal-hook = { workspace = true }
+
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+objc2-app-kit = { version = "0.3", features = ["NSApplication"] }

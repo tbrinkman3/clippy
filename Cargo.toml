@@ -1,0 +1,20 @@
+[workspace]
+resolver = "2"
+members = ["crates/clippy-core", "crates/clippyd", "crates/clippy"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.85"
+
+[workspace.dependencies]
+clippy-core = { path = "crates/clippy-core" }
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1", features = ["derive"] }
+toml = "0.8"
+regex = "1"
+arboard = "3"
+egui = "0.29"
+eframe = { version = "0.29", default-features = true }
+libc = "0.2"
+signal-hook = "0.3"
