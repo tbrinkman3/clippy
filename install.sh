@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-REPO="tylerbrinkman/clippy"
+REPO="tbrinkman3/clippy"
 INSTALL_DIR="/usr/local/bin"
 PLIST_DIR="$HOME/Library/LaunchAgents"
 PLIST_NAME="com.user.clippyd.plist"
